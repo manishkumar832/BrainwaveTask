@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BuyHive - Modern E-commerce</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .cart-bounce {
+            animation: bounce 0.3s ease-in-out;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <header class="bg-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <h1 class="text-2xl font-bold text-blue-600">🛍️ BuyHive</h1>
+                </div>
+                
+              
+                <div class="flex-1 max-w-md mx-8">
+                    <input 
+                        type="text" 
+                        id="searchInput"
+                        placeholder="Search products..." 
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                </div>
+                
+              
+                <div class="relative">
+                    <button id="cartBtn" class="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
+                        <span>🛒</span>
+                        <span>Cart</span>
+                        <span id="cartCount" class="bg-red-500 text-white rounded-full px-2 py-1 text-xs">0</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+
+    <main class="container mx-auto px-4 py-8">
+        
+        <div class="mb-8 bg-white p-6 rounded-lg shadow-md">
+            <h2 class="text-lg font-semibold mb-4">Filter Products</h2>
+            <div class="flex flex-wrap gap-4">
+                <select id="categoryFilter" class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">All Categories</option>
+                </select>
+                <select id="sortFilter" class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">Sort by</option>
+                    <option value="price-low">Price: Low to High</option>
+                    <option value="price-high">Price: High to Low</option>
+                    <option value="rating">Highest Rated</option>
+                </select>
+                <button id="clearFilters" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                    Clear Filters
+                </button>
+            </div>
+        </div>
+
+       
+        <div id="loadingSpinner" class="flex justify-center items-center py-12">
+            <div class="loading-spinner"></div>
+        </div>
+
+       
+        <div id="productsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            
+        </div>
+    </main>
+
+    
+    <div id="cartModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg max-w-2xl w-full max-h-96 overflow-y-auto">
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-bold">Shopping Cart</h2>
+                        <button id="closeCart" class="text-gray-500 hover:text-gray-700 text-2xl">&times;</button>
+                    </div>
+                    <div id="cartItems" class="space-y-4">
+                        
+                    </div>
+                    <div class="border-t pt-4 mt-4">
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-lg font-semibold">Total: ₹<span id="cartTotal">0</span></span>
+                        </div>
+                        <div class="flex space-x-4">
+                            <button id="clearCart" class="flex-1 bg-red-500 text-white py-2 rounded-lg hover:bg-red-600 transition-colors">
+                                Clear Cart
+                            </button>
+                            <button id="checkoutBtn" class="flex-1 bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 transition-colors">
+                                Checkout (Demo)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <div id="successMessage" class="fixed top-4 right-4 bg-green-500 text-white px-6 py-3 rounded-lg shadow-lg transform translate-x-full transition-transform duration-300 z-50">
+        <span id="successText">Item added to cart!</span>
+    </div>
+
+    <script>
+       
+        let products = [];
+        let filteredProducts = [];
+        let cart = [];
+        let categories = [];
+
+        
+        const productsGrid = document.getElementById('productsGrid');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const cartBtn = document.getElementById('cartBtn');
+        const cartModal = document.getElementById('cartModal');
+        const closeCart = document.getElementById('closeCart');
+        const cartItems = document.getElementById('cartItems');
+        const cartCount = document.getElementById('cartCount');
+        const cartTotal = document.getElementById('cartTotal');
+        const categoryFilter = document.getElementById('categoryFilter');
+        const sortFilter = document.getElementById('sortFilter');
+        const searchInput = document.getElementById('searchInput');
+        const clearFilters = document.getElementById('clearFilters');
+        const clearCart = document.getElementById('clearCart');
+        const checkoutBtn = document.getElementById('checkoutBtn');
+        const successMessage = document.getElementById('successMessage');
+        const successText = document.getElementById('successText');
+
+   
+        async function fetchProducts() {
+            try {
+                const response = await fetch('https://fakestoreapi.com/products');
+                products = await response.json();
+                filteredProducts = [...products];
+                
+                categories = [...new Set(products.map(product => product.category))];
+                populateCategories();
+                
+                displayProducts();
+                loadingSpinner.style.display = 'none';
+            } catch (error) {
+                console.error('Error fetching products:', error);
+                loadingSpinner.innerHTML = '<p class="text-red-500">Failed to load products. Please try again later.</p>';
+            }
+        }
+
+      
+        function populateCategories() {
+            categoryFilter.innerHTML = '<option value="">All Categories</option>';
+            categories.forEach(category => {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category.charAt(0).toUpperCase() + category.slice(1);
+                categoryFilter.appendChild(option);
+            });
+        }
+
+        
+        function displayProducts() {
+            productsGrid.innerHTML = '';
+            
+            if (filteredProducts.length === 0) {
+                productsGrid.innerHTML = '<div class="col-span-full text-center py-12"><p class="text-gray-500 text-lg">No products found.</p></div>';
+                return;
+            }
+
+            filteredProducts.forEach(product => {
+                const productCard = createProductCard(product);
+                productsGrid.appendChild(productCard);
+            });
+        }
+
+       
+        function createProductCard(product) {
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow fade-in';
+            
+            card.innerHTML = `
+                <div class="w-full h-48 overflow-hidden bg-gray-200 flex items-center justify-center">
+                    <img src="${product.image}" alt="${product.title}" class="max-w-full max-h-full object-contain hover:scale-105 transition-transform duration-300" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\'text-gray-400 text-center p-4\'>📷<br>Image not available</div>';">
+                </div>
+                <div class="p-4">
+                    <h3 class="text-sm font-medium text-gray-900 mb-2 line-clamp-2">${product.title}</h3>
+                    <p class="text-xs text-gray-500 mb-2">${product.category}</p>
+                    <div class="flex items-center mb-2">
+                        <span class="text-yellow-400">${'★'.repeat(Math.floor(product.rating.rate))}</span>
+                        <span class="text-gray-400">${'★'.repeat(5 - Math.floor(product.rating.rate))}</span>
+                        <span class="text-xs text-gray-500 ml-1">(${product.rating.count})</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-lg font-bold text-blue-600">₹${(product.price * 83).toFixed(0)}</span>
+                        <button onclick="addToCart(${product.id})" class="bg-blue-600 text-white px-3 py-1 rounded-lg hover:bg-blue-700 transition-colors text-sm">
+                            Add to Cart
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            return card;
+        }
+
+      
+        function addToCart(productId) {
+            const product = products.find(p => p.id === productId);
+            const existingItem = cart.find(item => item.id === productId);
+            
+            if (existingItem) {
+                existingItem.quantity += 1;
+            } else {
+                cart.push({ ...product, quantity: 1 });
+            }
+            
+            updateCartUI();
+            showSuccessMessage('Item added to cart!');
+            
+            
+            cartBtn.classList.add('cart-bounce');
+            setTimeout(() => cartBtn.classList.remove('cart-bounce'), 300);
+        }
+
+     
+        function updateCartUI() {
+            const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+            const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity * 83), 0);
+            
+            cartCount.textContent = totalItems;
+            cartTotal.textContent = totalPrice.toFixed(0);
+            
+            displayCartItems();
+        }
+
+       
+        function displayCartItems() {
+            if (cart.length === 0) {
+                cartItems.innerHTML = '<p class="text-gray-500 text-center py-4">Your cart is empty</p>';
+                return;
+            }
+            
+            cartItems.innerHTML = cart.map(item => `
+                <div class="flex items-center space-x-4 p-4 border border-gray-200 rounded-lg">
+                    <img src="${item.image}" alt="${item.title}" class="w-16 h-16 object-contain rounded bg-gray-100" onerror="this.style.display='none'; this.parentElement.innerHTML='<div class=\'w-16 h-16 bg-gray-200 rounded flex items-center justify-center text-gray-400\'>📷</div>';">
+                    <div class="flex-1">
+                        <h4 class="font-medium text-sm">${item.title}</h4>
+                        <p class="text-blue-600 font-semibold">₹${(item.price * 83).toFixed(0)}</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button onclick="updateQuantity(${item.id}, -1)" class="bg-gray-200 text-gray-700 w-8 h-8 rounded-full hover:bg-gray-300">-</button>
+                        <span class="font-medium">${item.quantity}</span>
+                        <button onclick="updateQuantity(${item.id}, 1)" class="bg-gray-200 text-gray-700 w-8 h-8 rounded-full hover:bg-gray-300">+</button>
+                        <button onclick="removeFromCart(${item.id})" class="text-red-500 hover:text-red-700 ml-2">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+       
+        function updateQuantity(productId, change) {
+            const item = cart.find(item => item.id === productId);
+            if (item) {
+                item.quantity += change;
+                if (item.quantity <= 0) {
+                    removeFromCart(productId);
+                } else {
+                    updateCartUI();
+                }
+            }
+        }
+
+        
+        function removeFromCart(productId) {
+            cart = cart.filter(item => item.id !== productId);
+            updateCartUI();
+            showSuccessMessage('Item removed from cart');
+        }
+
+     
+        function showSuccessMessage(message) {
+            successText.textContent = message;
+            successMessage.classList.remove('translate-x-full');
+            setTimeout(() => {
+                successMessage.classList.add('translate-x-full');
+            }, 2000);
+        }
+
+   
+        function applyFilters() {
+            let filtered = [...products];
+            
+         
+            const selectedCategory = categoryFilter.value;
+            if (selectedCategory) {
+                filtered = filtered.filter(product => product.category === selectedCategory);
+            }
+            
+            const searchTerm = searchInput.value.toLowerCase();
+            if (searchTerm) {
+                filtered = filtered.filter(product => 
+                    product.title.toLowerCase().includes(searchTerm) ||
+                    product.description.toLowerCase().includes(searchTerm)
+                );
+            }
+            
+         
+            const sortBy = sortFilter.value;
+            if (sortBy === 'price-low') {
+                filtered.sort((a, b) => a.price - b.price);
+            } else if (sortBy === 'price-high') {
+                filtered.sort((a, b) => b.price - a.price);
+            } else if (sortBy === 'rating') {
+                filtered.sort((a, b) => b.rating.rate - a.rating.rate);
+            }
+            
+            filteredProducts = filtered;
+            displayProducts();
+        }
+
+        
+        cartBtn.addEventListener('click', () => {
+            cartModal.classList.remove('hidden');
+        });
+
+        closeCart.addEventListener('click', () => {
+            cartModal.classList.add('hidden');
+        });
+
+        cartModal.addEventListener('click', (e) => {
+            if (e.target === cartModal) {
+                cartModal.classList.add('hidden');
+            }
+        });
+
+        categoryFilter.addEventListener('change', applyFilters);
+        sortFilter.addEventListener('change', applyFilters);
+        searchInput.addEventListener('input', applyFilters);
+
+        clearFilters.addEventListener('click', () => {
+            categoryFilter.value = '';
+            sortFilter.value = '';
+            searchInput.value = '';
+            applyFilters();
+        });
+
+        clearCart.addEventListener('click', () => {
+            cart = [];
+            updateCartUI();
+            showSuccessMessage('Cart cleared');
+        });
+
+        checkoutBtn.addEventListener('click', () => {
+            if (cart.length === 0) {
+                showSuccessMessage('Your cart is empty');
+                return;
+            }
+            showSuccessMessage('Checkout demo - Order placed successfully!');
+            cart = [];
+            updateCartUI();
+            cartModal.classList.add('hidden');
+        });
+
+       
+        fetchProducts();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9722ec6111f885bf',t:'MTc1NTcwMzczNy4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
